@@ -2,6 +2,13 @@
  * Central, editable site configuration.
  * Anything marked EDIT ME is intentionally left blank/placeholder — nothing here is invented.
  */
+/** Accepts "example.com" or "https://example.com/" and always returns "https://example.com". */
+function normalizeSiteUrl(raw?: string) {
+  const v = (raw ?? "").trim().replace(/\/+$/, "");
+  if (!v) return "http://localhost:3000";
+  return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+}
+
 export const siteConfig = {
   name: "Niranjan Kumar",
   shortName: "NK.",
@@ -15,7 +22,7 @@ export const siteConfig = {
   location: "Bagoli, Pune, Maharashtra, India",
   careerStartYear: 2006,
   /** Set to your deployed domain for correct canonical/OG/sitemap URLs. */
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  siteUrl: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL),
   seo: {
     title: "Niranjan Kumar | Professional 3D Generalist & Animation Artist",
     description:
