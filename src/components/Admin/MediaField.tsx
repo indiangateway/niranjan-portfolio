@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
+import { useFeedback } from "./feedback";
 import { uploadFile } from "./upload";
 
 /** File upload + optional URL paste for an image or video field. */
 export function MediaField({ label, kind, value, onChange, allowUrl }: { label: string; kind: "image" | "video"; value: string; onChange: (v: string) => void; allowUrl?: boolean }) {
+  const { toast } = useFeedback();
   const [pct, setPct] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const isVideoFile = kind === "video" && /\/api\/media\/.+\.(mp4|webm|mov)$/.test(value);
@@ -11,7 +13,7 @@ export function MediaField({ label, kind, value, onChange, allowUrl }: { label: 
   async function pick(f: File | undefined) {
     if (!f) return;
     setErr(""); setPct(0);
-    try { onChange(await uploadFile(f, setPct)); } catch (e) { setErr(e instanceof Error ? e.message : "Upload failed"); }
+    try { onChange(await uploadFile(f, setPct)); toast(`${kind === "image" ? "Image" : "Video"} uploaded`); } catch (e) { const m = e instanceof Error ? e.message : "Upload failed"; setErr(m); toast(m, "error"); }
     setPct(null);
   }
 

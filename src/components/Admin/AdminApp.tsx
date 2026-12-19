@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { categories, type Project } from "@/data/projects";
 import type { ExperienceItem } from "@/data/experience";
 import { MediaField } from "./MediaField";
+import { FeedbackProvider, useFeedback } from "./feedback";
 import { api } from "./upload";
 
 interface Msg { id: string; name: string; email: string; subject: string; message: string; createdAt: string; read: boolean }
@@ -18,6 +19,10 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function AdminApp() {
+  return <FeedbackProvider><AdminShell /></FeedbackProvider>;
+}
+
+function AdminShell() {
   const [tab, setTab] = useState<Tab>("projects");
   const [unread, setUnread] = useState(0);
   const logout = async () => { await api("/api/admin/logout", "POST"); location.href = "/admin/login"; };
@@ -46,6 +51,7 @@ export function AdminApp() {
 const blankProject = { title: "", category: "3D Modeling", description: "", tools: "", image: "", video: "", tall: false, demo: false };
 
 function Projects() {
+  const { toast, confirm } = useFeedback();
   const [list, setList] = useState<Project[]>([]);
   const [form, setForm] = useState<(typeof blankProject & { id?: string }) | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
@@ -57,13 +63,14 @@ function Projects() {
     setBusy(true); setErr("");
     try {
       await api(form.id ? `/api/admin/projects/${form.id}` : "/api/admin/projects", form.id ? "PUT" : "POST", form);
+      toast(form.id ? "Project updated" : "Project created");
       setForm(null); await load();
-    } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
+    } catch (e) { const m = e instanceof Error ? e.message : "Failed"; setErr(m); toast(m, "error"); }
     setBusy(false);
   }
   async function del(p: Project) {
-    if (!confirm(`Delete "${p.title}"?`)) return;
-    try { await api(`/api/admin/projects/${p.id}`, "DELETE"); await load(); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
+    if (!(await confirm({ title: "Delete this project?", message: `"${p.title}" will be removed from your portfolio. This cannot be undone.`, confirmLabel: "Delete", danger: true }))) return;
+    try { await api(`/api/admin/projects/${p.id}`, "DELETE"); toast("Project deleted"); await load(); } catch (e) { const m = e instanceof Error ? e.message : "Failed"; setErr(m); toast(m, "error"); }
   }
 
   if (form) return (
@@ -107,6 +114,7 @@ function Projects() {
 const blankExp = { company: "", period: "", role: "", description: "", logo: "", order: 0 };
 
 function Experience() {
+  const { toast, confirm } = useFeedback();
   const [list, setList] = useState<ExperienceItem[]>([]);
   const [form, setForm] = useState<(typeof blankExp & { id?: string }) | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
@@ -118,13 +126,14 @@ function Experience() {
     setBusy(true); setErr("");
     try {
       await api(form.id ? `/api/admin/experience/${form.id}` : "/api/admin/experience", form.id ? "PUT" : "POST", form);
+      toast(form.id ? "Experience updated" : "Experience added");
       setForm(null); await load();
-    } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
+    } catch (e) { const m = e instanceof Error ? e.message : "Failed"; setErr(m); toast(m, "error"); }
     setBusy(false);
   }
   async function del(x: ExperienceItem) {
-    if (!confirm(`Delete "${x.company}"?`)) return;
-    try { await api(`/api/admin/experience/${x.id}`, "DELETE"); await load(); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
+    if (!(await confirm({ title: "Delete this experience?", message: `"${x.company}" will be removed from the timeline.`, confirmLabel: "Delete", danger: true }))) return;
+    try { await api(`/api/admin/experience/${x.id}`, "DELETE"); toast("Experience deleted"); await load(); } catch (e) { const m = e instanceof Error ? e.message : "Failed"; setErr(m); toast(m, "error"); }
   }
 
   if (form) return (
@@ -160,14 +169,18 @@ function Experience() {
 
 /* ---------------- Messages ---------------- */
 function Messages({ hidden, onUnread }: { hidden: boolean; onUnread: (n: number) => void }) {
+  const { toast, confirm } = useFeedback();
   const [list, setList] = useState<Msg[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const load = useCallback(() => api<Msg[]>("/api/admin/messages").then((l) => { setList(l); onUnread(l.filter((m) => !m.read).length); }).catch((e) => setErr(e.message)), [onUnread]);
   useEffect(() => { load(); }, [load]);
 
-  const setRead = async (m: Msg, read: boolean) => { try { await api(`/api/admin/messages/${m.id}`, "PATCH", { read }); await load(); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); } };
-  const del = async (m: Msg) => { if (confirm("Delete this message?")) { try { await api(`/api/admin/messages/${m.id}`, "DELETE"); await load(); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); } } };
+  const setRead = async (m: Msg, read: boolean) => { try { await api(`/api/admin/messages/${m.id}`, "PATCH", { read }); if (!read) toast("Marked as unread", "info"); await load(); } catch (e) { const msg = e instanceof Error ? e.message : "Failed"; setErr(msg); toast(msg, "error"); } };
+  const del = async (m: Msg) => {
+    if (!(await confirm({ title: "Delete this message?", message: `Message from ${m.name} (${m.email}) will be permanently deleted.`, confirmLabel: "Delete", danger: true }))) return;
+    try { await api(`/api/admin/messages/${m.id}`, "DELETE"); toast("Message deleted"); setOpen(null); await load(); } catch (e) { const msg = e instanceof Error ? e.message : "Failed"; setErr(msg); toast(msg, "error"); }
+  };
 
   return (
     <div hidden={hidden}>
